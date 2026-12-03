@@ -63,28 +63,33 @@ func main() {
 
 		fileDownloader.Downloaded.Store(0)
 
+		var err error
+
 		switch {
 		case urlutils.IsWebsiteUrl(content):
-			fmt.Println("Скачиваем по ссылке веб-страницы")
-			err := fileDownloader.DownloadImagesByWebsiteUrl(content)
+			fmt.Println("> Скачиваем по ссылке веб-страницы")
+			err = fileDownloader.DownloadImagesByWebsiteUrl(content)
 			if err != nil {
-				fmt.Println("Ошибка при скачивания файлов по HTML веб-страницы", err)
+				fmt.Println("Ошибка при скачивания файлов по HTML веб-страницы:", err)
 			}
 		case urlutils.IsImageUrl(content):
-			fmt.Println("Скачиваем по ссылке изображения")
-			err := fileDownloader.DownloadFile(types.ImageSource(content))
+			fmt.Println("> Скачиваем по ссылке изображения")
+			err = fileDownloader.DownloadFile(types.ImageSource(content))
 			if err != nil {
-				fmt.Println("Ошибка при скачивания по ссылке картинки", err)
+				fmt.Println("Ошибка при скачивания по ссылке картинки:", err)
 			}
 		default:
-			err := fileDownloader.DownloadImages(content)
+			fmt.Println("> Скачиваем по HTML-коду")
+			err = fileDownloader.DownloadImages(content)
 
 			if err != nil {
-				fmt.Println("Ошибка скачивания по HTML-коду", err)
+				fmt.Println("Ошибка скачивания по HTML-коду:", err)
 			}
 		}
 
-		fmt.Println("Скачено файлов:", fileDownloader.Downloaded.Load())
+		if err == nil {
+			fmt.Println("Скачено файлов:", fileDownloader.Downloaded.Load())
+		}
 
 		fmt.Println("Вставьте URL или HTML-код и нажмите Enter, или просто Enter на пустой строке для завершения")
 		toEnd = true

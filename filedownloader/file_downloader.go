@@ -69,8 +69,6 @@ func DownloadImagesByWebsiteUrl(url string) error {
 
 	html := string(body)
 
-	fmt.Println("html: ", html)
-
 	err = DownloadImages(html)
 	if err != nil {
 		return err
@@ -86,7 +84,7 @@ func DownloadImages(html string) error {
 	}
 
 	if doc.Find("img").Length() <= 0 {
-		return fmt.Errorf("не найдены изображения в вашем контенте %w", err)
+		return fmt.Errorf("не найдены изображения")
 	}
 
 	fmt.Println("Скачивание...")
@@ -108,8 +106,8 @@ func DownloadImages(html string) error {
 		}
 
 		src, exists := s.Attr("src")
+
 		if !exists {
-			fmt.Println("Не корректный путь", src)
 			return true
 		}
 
