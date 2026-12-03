@@ -1,3 +1,5 @@
 /images-*/
 /.idea
 /.env
+/bin
+/build.ps1

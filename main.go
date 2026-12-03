@@ -9,15 +9,24 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"runtime"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
 )
 
+type imageData struct {
+	source string
+	path   string
+}
+
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
-	fmt.Println("Вставь HTML-код (Enter для завершения):")
+	fmt.Println("=== Добро пожаловать в image-downloader! ===")
+	fmt.Println("Вставь HTML-код с изображениями и нажмите \"ввод\" (enter):")
 
 	var html strings.Builder
 
@@ -25,18 +34,13 @@ func main() {
 		line := scanner.Text()
 
 		html.WriteString(line)
-		fmt.Println("Нажмите Enter ещё раз, чтобы начать скачивание")
-
-		if line == "" {
-			fmt.Println(">>> Начинаем скачивание")
-			break
-		}
+		fmt.Println(">>> Начинаем скачивание")
+		break
 	}
 
 	fmt.Println(">>> Начало")
 	showImages(html.String())
 	fmt.Println("<<< Конец")
-
 }
 
 func showImages(html string) {
@@ -52,31 +56,65 @@ func showImages(html string) {
 		log.Fatal(err)
 	}
 
+	var downloaded atomic.Int32
+	ch := make(chan imageData)
+	var wg sync.WaitGroup
+
 	doc.Find("img").Each(func(i int, s *goquery.Selection) {
 		src, exists := s.Attr("src")
-		if exists {
-			fmt.Println("Src:", src)
+		if !exists {
+			fmt.Println("Не корректный путь:", src)
+			return
 		}
+
+		//fmt.Println("Add", src)
 
 		parsedURL, err := url.Parse(src)
-		fileName := path.Base(parsedURL.Path)
 		if err != nil {
 			log.Fatal(err)
 		}
 
-		err = downloadFile(
-			src,
-			folderName+"/"+fileName,
-		)
+		go func() {
+			wg.Add(1)
 
-		if err != nil {
-			log.Fatal(err)
-		}
+			ch <- imageData{
+				source: src,
+				path:   folderName + "/" + path.Base(parsedURL.Path),
+			}
+		}()
 	})
+
+	limitRoutines := max(runtime.NumCPU(), 4)
+
+	for range limitRoutines {
+		go func() {
+			for image := range ch {
+				downloaded.Add(1)
+				fmt.Println("Downloading", image.source)
+
+				if err := downloadFile(image); err != nil {
+					log.Println(err)
+
+					downloaded.Add(-1)
+					continue
+				}
+
+				wg.Done()
+			}
+		}()
+	}
+
+	wg.Wait()
+	close(ch)
+
+	fmt.Println("Скачено:", downloaded.Load())
+	fmt.Println("Чтобы выйти нажмите снова \"ввод\" (enter) ")
+	var input string
+	fmt.Scanln(&input)
 }
 
-func downloadFile(url string, filePath string) error {
-	resp, err := http.Get(url)
+func downloadFile(image imageData) error {
+	resp, err := http.Get(image.source)
 	if err != nil {
 		return err
 	}
@@ -86,7 +124,7 @@ func downloadFile(url string, filePath string) error {
 		return fmt.Errorf("ошибка скачивания: %s", resp.Status)
 	}
 
-	file, err := os.Create(filePath)
+	file, err := os.Create(image.path)
 	if err != nil {
 		return err
 	}
