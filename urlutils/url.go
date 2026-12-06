@@ -32,7 +32,7 @@ func IsImageUrl(value string) bool {
 
 	ext := path.Ext(parsedUrl.Path)
 
-	_, allowed := allowedExtensions[ext]
+	_, allowed := allowedExtensions[strings.ToLower(ext)]
 
 	return allowed
 }

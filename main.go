@@ -13,7 +13,7 @@ import (
 
 func main() {
 	fmt.Println("============================================")
-	fmt.Println("          IMAGE DOWNLOADER v1.0")
+	fmt.Println("          IMAGE DOWNLOADER v1.01")
 	fmt.Println("============================================")
 	fmt.Println()
 	fmt.Println("Программа позволяет скачивать изображения:")
@@ -88,7 +88,7 @@ func main() {
 		}
 
 		if err == nil {
-			fmt.Println("Скачено файлов:", fileDownloader.Downloaded.Load())
+			fmt.Println("Успешно скачано:", fileDownloader.Downloaded.Load())
 		}
 
 		fmt.Println("Вставьте URL или HTML-код и нажмите Enter, или просто Enter на пустой строке для завершения")
