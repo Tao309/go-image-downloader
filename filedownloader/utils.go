@@ -10,6 +10,10 @@ func FolderPath() string {
 }
 
 func formatSize(size int64) string {
+	if size < 0 {
+		return "?"
+	}
+
 	switch {
 	case size >= 1024*1024:
 		return fmt.Sprintf("%.2f MB", float64(size)/(1024*1024))
