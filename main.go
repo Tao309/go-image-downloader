@@ -62,6 +62,7 @@ func main() {
 		}
 
 		fileDownloader.Downloaded.Store(0)
+		fileDownloader.Failed.Store(0)
 
 		var err error
 
@@ -70,25 +71,27 @@ func main() {
 			fmt.Println("> Скачиваем по ссылке веб-страницы")
 			err = fileDownloader.DownloadImagesByWebsiteUrl(content)
 			if err != nil {
-				fmt.Println("Ошибка при скачивания файлов по HTML веб-страницы:", err)
+				fmt.Println("Ошибка при скачивании файлов по HTML веб-страницы:", err)
 			}
 		case urlutils.IsImageUrl(content):
 			fmt.Println("> Скачиваем по ссылке изображения")
 			err = fileDownloader.DownloadFile(types.ImageSource(content))
 			if err != nil {
-				fmt.Println("Ошибка при скачивания по ссылке картинки:", err)
+				fmt.Println("Ошибка при скачивании по ссылке картинки:", err)
 			}
 		default:
 			fmt.Println("> Скачиваем по HTML-коду")
-			err = fileDownloader.DownloadImages(content)
+			err = fileDownloader.DownloadImages(content, "")
 
 			if err != nil {
 				fmt.Println("Ошибка скачивания по HTML-коду:", err)
 			}
 		}
 
-		if err == nil {
-			fmt.Println("Успешно скачано:", fileDownloader.Downloaded.Load())
+		fmt.Println("Успешно скачано:", fileDownloader.Downloaded.Load())
+
+		if failed := fileDownloader.Failed.Load(); failed > 0 {
+			fmt.Println("Ошибок загрузки:", failed)
 		}
 
 		fmt.Println("Вставьте URL или HTML-код и нажмите Enter, или просто Enter на пустой строке для завершения")

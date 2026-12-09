@@ -2,70 +2,70 @@ package file_downloader
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
-	"os"
-	"path"
+	"strings"
 	"sync/atomic"
-	"time"
 
 	"github.com/Tao309/go-image-downloader/types"
 )
 
-var Downloaded atomic.Int32
+var (
+	Downloaded atomic.Int32
+	Failed     atomic.Int32
+)
 
 func DownloadFile(imageSource types.ImageSource) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	return DownloadFileContext(context.Background(), imageSource)
+}
 
-	imageUrl := string(imageSource)
-
-	req, err := http.NewRequestWithContext(
-		ctx,
-		http.MethodGet,
-		imageUrl,
-		nil,
-	)
-
+func DownloadFileContext(ctx context.Context, imageSource types.ImageSource) error {
+	err := withRetry(ctx, func(attemptCtx context.Context) error {
+		return downloadOnce(attemptCtx, imageSource)
+	})
 	if err != nil {
+		Failed.Add(1)
 		return err
-	}
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return fmt.Errorf("время ожидания запроса истекло: %w", err)
-		}
-
-		return fmt.Errorf("ошибка при скачивании: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("ошибка скачивания "+imageUrl+": %s", resp.Status)
-	}
-
-	parsedURL, err := url.Parse(imageUrl)
-	if err != nil {
-		return fmt.Errorf("ошибка парсинга src: %s", imageUrl)
-	}
-
-	fmt.Println("Сохраняем ", "[", formatSize(resp.ContentLength), "]", path.Base(parsedURL.Path))
-
-	file, err := os.Create(FolderPath() + "/" + path.Base(parsedURL.Path))
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-
-	_, err = io.Copy(file, resp.Body)
-	if err != nil {
-		return fmt.Errorf("ошибка сохранения изображения: %w", err)
 	}
 
 	Downloaded.Add(1)
+	return nil
+}
+
+func downloadOnce(ctx context.Context, imageSource types.ImageSource) error {
+	imageURL := strings.TrimSpace(string(imageSource))
+	if imageURL == "" {
+		return fmt.Errorf("пустой URL изображения")
+	}
+
+	resp, err := doRequest(ctx, imageURL)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.ContentLength > maxImageSize {
+		return fmt.Errorf(
+			"изображение больше лимита %s: %s",
+			formatSize(maxImageSize),
+			imageURL,
+		)
+	}
+
+	parsedURL, err := url.Parse(imageURL)
+	if err != nil {
+		return fmt.Errorf("некорректный URL %q: %w", imageURL, err)
+	}
+
+	fileName := fileNameFromURL(parsedURL)
+
+	fmt.Println("Сохраняем ", "[", formatSize(resp.ContentLength), "]", fileName)
+
+	savedName, err := saveResponse(FolderPath(), fileName, resp.Body, maxImageSize)
+	if err != nil {
+		return fmt.Errorf("сохранение %q: %w", fileName, err)
+	}
+
+	fmt.Println("Сохранено:", savedName)
 	return nil
 }
